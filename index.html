@@ -125,29 +125,41 @@ body{
 
 /* ---------- Zoom controls ---------- */
 .zoom{
-  position:fixed;right:clamp(16px,2.5vw,32px);bottom:calc(clamp(16px,2.6vh,28px) + 72px);z-index:5;
+  position:fixed;right:clamp(16px,2.5vw,32px);top:auto;bottom:clamp(20px,4vh,40px);z-index:5;
+  --zw:28px;--zr:140px;--knob:15px;
+  width:var(--zw);border-radius:999px;
   display:flex;flex-direction:column;align-items:center;
+  background:rgba(196,154,92,.10);border:1px solid rgba(196,154,92,.32);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  touch-action:none;-webkit-tap-highlight-color:transparent;
 }
-.zoom{gap:10px;touch-action:none;-webkit-tap-highlight-color:transparent}
 .zoom button{
-  width:36px;height:36px;border-radius:50%;padding:0;
-  display:grid;place-items:center;
-  border:1.5px solid var(--tan);background:rgba(8,8,8,.7);color:var(--tan);
-  font:500 20px/1 'Switzer',sans-serif;cursor:pointer;
-  box-shadow:0 0 14px rgba(196,154,92,.18);
-  transition:background .15s ease,color .15s ease,box-shadow .15s ease,transform .1s ease;
+  flex:none;width:100%;height:var(--zw);border:0;border-radius:999px;padding:0;
+  display:grid;place-items:center;background:none;color:var(--tan);
+  font:500 17px/1 'Switzer',sans-serif;cursor:pointer;
+  transition:color .15s ease,background .15s ease;
 }
-@media (hover:hover){.zoom button:hover{background:var(--tan);color:#0a0805;box-shadow:0 0 20px rgba(196,154,92,.4)}}
-.zoom button:active{transform:scale(.92);background:var(--tan);color:#0a0805}
-.zoom button:focus-visible{outline:1.5px solid var(--ink);outline-offset:3px}
-.zoom .rail{position:relative;width:36px;height:120px;display:flex;justify-content:center}
-.zoom .bar{
-  position:relative;width:3px;height:100%;border-radius:3px;overflow:hidden;
-  background:rgba(244,241,236,.16);--p:0%;
+@media (hover:hover){.zoom button:hover{color:var(--ink);background:rgba(196,154,92,.16)}}
+.zoom button:active{color:var(--ink);background:rgba(196,154,92,.22)}
+.zoom button:focus-visible{outline:1.5px solid var(--tan);outline-offset:-2px}
+/* Track: channel, tan fill from the bottom, knob at the current level. Drag or swipe it to zoom. */
+.zoom .rail{position:relative;width:100%;height:var(--zr);flex:none;padding:4px 0;cursor:ns-resize}
+.zoom .bar{position:relative;width:100%;height:100%;--pn:0;border-radius:999px}
+.zoom .bar:focus-visible{outline:1.5px solid var(--tan);outline-offset:2px}
+.zoom .bar::before{ /* channel */
+  content:"";position:absolute;left:50%;top:0;bottom:0;width:6px;margin-left:-3px;border-radius:999px;
+  background:rgba(244,241,236,.12);
 }
-.zoom .bar::after{
-  content:"";position:absolute;left:0;right:0;bottom:0;height:var(--p);border-radius:3px;
-  background:var(--tan);box-shadow:0 0 8px rgba(196,154,92,.6);
+.zoom .bar::after{ /* fill */
+  content:"";position:absolute;left:50%;bottom:0;width:6px;margin-left:-3px;border-radius:999px;
+  height:calc((100% - var(--knob)) * var(--pn) + var(--knob));
+  background:linear-gradient(rgba(196,154,92,.95),rgba(196,154,92,.55));
+}
+.zoom .knob{
+  position:absolute;left:50%;width:var(--knob);height:var(--knob);margin-left:calc(var(--knob) / -2);border-radius:50%;
+  bottom:calc((100% - var(--knob)) * var(--pn));z-index:1;
+  background:var(--tan);border:2px solid #0a0805;box-shadow:0 0 0 1px var(--tan),0 0 10px rgba(196,154,92,.6);
+  pointer-events:none;
 }
 
 /* ---------- Footer / CTA ---------- */
@@ -175,9 +187,7 @@ body{
 }
 
 @media (max-width:640px){
-  .zoom button{width:42px;height:42px;font-size:22px}
-  .zoom .rail{height:96px}
-  .zoom{bottom:calc(clamp(20px,4vh,40px) + 130px)}
+  .zoom{right:14px}
   .hint{text-align:center;padding:0 24px}
   :root{--header-h:68px;--logo-h:31px}
   .legal{display:none}
@@ -220,7 +230,7 @@ body.ready .stage,body.ready .site-header,body.ready .foot{opacity:1}
 <p class="legal">&copy; 2026 ATOMS</p>
 <div class="zoom" role="group" aria-label="Zoom">
   <button id="zIn" aria-label="Zoom in">+</button>
-  <div class="rail"><div class="bar" id="zBar" role="meter" aria-label="Zoom level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+  <div class="rail" id="zRail"><div class="bar" id="zBar" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Zoom level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="knob"></span></div></div>
   <button id="zOut" aria-label="Zoom out">&minus;</button>
 </div>
 
@@ -316,10 +326,6 @@ const STATES = {"type":"Topology","arcs":[[[6713,2338],[-14,-3],[-19,30],[-8,1],
   const WHEEL_SPEED = 0.0055;
   // Trackpad pinch sends many small deltas, so it gets its own speed.
   const PINCH_SPEED = 0.012;
-  // Zooming in from the world view steers the globe to this point (lon, lat)
-  // and arrives there by this zoom level.
-  const EUROPE = [10, 50];
-  const EUROPE_ARRIVE = 2.6;
   // Extra-detailed coastlines/borders (Natural Earth 1:10m), loaded on demand
   // when zoomed in so lines stay smooth instead of turning blocky.
   const FINE_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-10m.json";
@@ -367,8 +373,19 @@ const STATES = {"type":"Topology","arcs":[[[6713,2338],[-14,-3],[-19,30],[-8,1],
     R = Math.max(120, avail/2);
     cx = W/2; cy = top + R;
     document.querySelector(".stage").style.setProperty("--gy", cy+"px");
+    alignZoom();
     draw();
   }
+
+  // Line the zoom control up so the "−" button is level with the Contact Us button.
+  function alignZoom(){
+    const zEl = document.querySelector(".zoom"), zo = document.getElementById("zOut");
+    const c = document.querySelector(".cta").getBoundingClientRect();
+    const minusMid = zo.offsetTop + zo.offsetHeight/2;
+    zEl.style.top = Math.max(headerH + 8, c.top + c.height/2 - minusMid) + "px";
+    zEl.style.bottom = "auto";
+  }
+  if(document.fonts) document.fonts.ready.then(alignZoom);
 
   /* ---------- Data helpers ---------- */
   const fmtMW = v => String(parseFloat(Number(v).toFixed(2)));
@@ -628,14 +645,8 @@ const STATES = {"type":"Topology","arcs":[[[6713,2338],[-14,-3],[-19,30],[-8,1],
   const clampZ = z => Math.max(1, Math.min(MAX_ZOOM, z));
   const wrap180 = d => ((d % 360) + 540) % 360 - 180;
 
-  // When zooming in from the world view, turn the globe towards Europe so it
-  // is centred by EUROPE_ARRIVE. Skipped when a site is pinned open.
-  function steer(r, z0, z1){
-    if(z1 <= z0 || pinned || z0 >= EUROPE_ARRIVE) return r;
-    const k = Math.min(1, Math.log(z1/z0) / Math.log(EUROPE_ARRIVE/z0));
-    return [ r[0] + wrap180(-EUROPE[0] - r[0])*k, r[1] + (-EUROPE[1] - r[1])*k, 0 ];
-  }
-  function setZoom(z){ const z1 = clampZ(z); rot = steer(rot, zoom, z1); zoom = z1; }
+  // Zoom in/out around whatever the globe is currently facing (no re-centring).
+  function setZoom(z){ zoom = clampZ(z); }
 
   canvas.addEventListener("pointerenter", ()=>hovering=true);
   canvas.addEventListener("pointerleave", ()=>hovering=false);
@@ -719,20 +730,48 @@ const STATES = {"type":"Topology","arcs":[[[6713,2338],[-14,-3],[-19,30],[-8,1],
   function zoomBy(f){
     zTarget = null;
     const to = clampZ(zoom*f);
-    const rTo = steer(rot, zoom, to);
+    const rTo = rot.slice();
     if(reduceMotion){ rot=rTo; zoom=to; draw(); return; }
     flight = {from:rot.slice(), to:rTo, z0:zoom, z1:to, t0:performance.now(), dur:450};
     idleUntil = performance.now()+3500;
   }
-  // Zoom bar: display only (not draggable), so it can't clash with touch gestures.
-  // Fill is logarithmic in zoom, so each + / - tap moves it by the same amount.
-  const zBar = document.getElementById("zBar");
+  // Zoom slider. Fill/knob position is logarithmic in zoom, so each + / - tap
+  // moves it by the same amount. Drag or swipe the track to zoom directly.
+  const zBar = document.getElementById("zBar"), zRail = document.getElementById("zRail");
+  const zoomEl = document.querySelector(".zoom");
   function syncSlider(){
     const v = Math.log(zoom)/Math.log(MAX_ZOOM)*100;
-    zBar.style.setProperty("--p", v.toFixed(1)+"%");
+    zBar.style.setProperty("--pn", (v/100).toFixed(4));
     zBar.setAttribute("aria-valuenow", v.toFixed(0));
     zBar.setAttribute("aria-valuetext", zoom.toFixed(1)+"x");
   }
+  function zoomFromPointer(e){
+    const r = zBar.getBoundingClientRect();
+    const knob = parseFloat(getComputedStyle(zoomEl).getPropertyValue("--knob")) || 15;
+    const t = Math.max(0, Math.min(1, (r.bottom - knob/2 - e.clientY) / (r.height - knob)));
+    flight = null; zTarget = null; vel = [0,0];
+    setZoom(Math.pow(MAX_ZOOM, t));
+    idleUntil = performance.now()+3500;
+    hideHint(); draw();
+  }
+  let zDrag = null;
+  zRail.addEventListener("pointerdown", e=>{
+    e.preventDefault(); e.stopPropagation();
+    zDrag = e.pointerId; zRail.setPointerCapture(e.pointerId);
+    zoomEl.classList.add("dragging");
+    zoomFromPointer(e);
+  });
+  zRail.addEventListener("pointermove", e=>{ if(zDrag===e.pointerId) zoomFromPointer(e); });
+  const endZ = e=>{ if(zDrag===e.pointerId){ zDrag=null; zoomEl.classList.remove("dragging"); } };
+  zRail.addEventListener("pointerup", endZ);
+  zRail.addEventListener("pointercancel", endZ);
+  // Keyboard: arrow keys / Page keys / Home / End on the focused slider.
+  zBar.addEventListener("keydown", e=>{
+    const f = {ArrowUp:1.25, ArrowRight:1.25, ArrowDown:0.8, ArrowLeft:0.8, PageUp:2, PageDown:0.5}[e.key];
+    if(f){ e.preventDefault(); zoomBy(f); }
+    else if(e.key==="Home"){ e.preventDefault(); zoomBy(1/zoom); }
+    else if(e.key==="End"){ e.preventDefault(); zoomBy(MAX_ZOOM/zoom); }
+  });
   document.getElementById("zIn").addEventListener("click", ()=>zoomBy(2));
   document.getElementById("zOut").addEventListener("click", ()=>zoomBy(1/2));
 

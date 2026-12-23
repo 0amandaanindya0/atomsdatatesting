@@ -377,14 +377,15 @@ const STATES = {"type":"Topology","arcs":[[[6713,2338],[-14,-3],[-19,30],[-8,1],
     draw();
   }
 
-  // Line the zoom control up so the "−" button is level with the Contact Us button.
+  // Line the zoom control up so its bottom edge sits exactly on the Contact Us
+  // button's bottom edge (to the sub-pixel).
   function alignZoom(){
-    const zEl = document.querySelector(".zoom"), zo = document.getElementById("zOut");
-    const c = document.querySelector(".cta").getBoundingClientRect();
-    const minusMid = zo.offsetTop + zo.offsetHeight/2;
-    zEl.style.top = Math.max(headerH + 8, c.top + c.height/2 - minusMid) + "px";
-    zEl.style.bottom = "auto";
+    const zEl = document.querySelector(".zoom");
+    const ctaBottom = document.querySelector(".cta").getBoundingClientRect().bottom;
+    zEl.style.top = "auto";
+    zEl.style.bottom = Math.max(0, document.documentElement.clientHeight - ctaBottom) + "px";
   }
+  addEventListener("load", alignZoom);
   if(document.fonts) document.fonts.ready.then(alignZoom);
 
   /* ---------- Data helpers ---------- */
